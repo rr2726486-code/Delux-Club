@@ -34806,3 +34806,243 @@
     setInterval(enforceAdminButtonVisibility, 600);
 })();
 </script>
+
+
+<!-- Made by Suraj -->
+<script id="dcGameSoundAndAccountBindFix52">
+(function initGameSoundAndAccountBindFix52() {
+    if (window.__dcSoundAndAccountFix52) return;
+    window.__dcSoundAndAccountFix52 = true;
+
+    // =========================================================================
+    // 1. REAL-TIME WEB AUDIO GAME SOUND ENGINE (ALL GAMES SOUND SUPPORT)
+    // =========================================================================
+    let audioCtx = null;
+    let soundMuted = false;
+
+    function ensureAudioContext() {
+        if (soundMuted) return null;
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            if (!audioCtx) {
+                audioCtx = new Ctx();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // Unlock Web Audio on any first user touch or click
+    ['pointerdown', 'touchstart', 'click'].forEach(evName => {
+        document.addEventListener(evName, function () {
+            ensureAudioContext();
+        }, { passive: true });
+    });
+
+    function playTone(freq, duration = 0.09, type = 'sine', gainVal = 0.14, delay = 0, endFreq = null) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        try {
+            const now = ctx.currentTime + delay;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (endFreq) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+            }
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(gainVal, now + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+        } catch (e) {}
+    }
+
+    window.dcPlaySound = function (kind) {
+        if (soundMuted) return;
+        if (kind === 'CLICK' || kind === 'BET') {
+            playTone(680, 0.07, 'triangle', 0.14, 0, 920);
+        } else if (kind === 'TICK') {
+            playTone(520, 0.045, 'sine', 0.08, 0, 520);
+        } else if (kind === 'SPIN') {
+            playTone(340, 0.08, 'sawtooth', 0.08, 0, 620);
+            playTone(520, 0.08, 'sawtooth', 0.08, 0.07, 780);
+        } else if (kind === 'STEP' || kind === 'STAR') {
+            playTone(580, 0.09, 'sine', 0.14, 0, 880);
+        } else if (kind === 'CASHOUT' || kind === 'WIN') {
+            playTone(523.25, 0.12, 'triangle', 0.16, 0);
+            playTone(659.25, 0.12, 'triangle', 0.16, 0.10);
+            playTone(783.99, 0.14, 'triangle', 0.18, 0.20);
+            playTone(1046.50, 0.26, 'triangle', 0.20, 0.30);
+        } else if (kind === 'CRASH' || kind === 'BOOM' || kind === 'LOSE') {
+            playTone(220, 0.22, 'sawtooth', 0.18, 0, 65);
+            playTone(130, 0.28, 'square', 0.14, 0.08, 48);
+        }
+    };
+
+    // Auto-trigger crisp game sounds on game actions & popups
+    const origShowPopupSound = window.rwShowBigPopup;
+    if (typeof origShowPopupSound === 'function') {
+        window.rwShowBigPopup = function (won) {
+            window.dcPlaySound(won ? 'WIN' : 'LOSE');
+            return origShowPopupSound.apply(this, arguments);
+        };
+    }
+
+    document.addEventListener('click', function (e) {
+        const target = e.target.closest('button, .rw-game-card');
+        if (!target) return;
+        const txt = (target.innerText || '').toUpperCase();
+        if (txt.includes('🔇')) {
+            soundMuted = false;
+            window.dcPlaySound('CLICK');
+            return;
+        }
+        if (txt.includes('🔊')) {
+            soundMuted = true;
+            return;
+        }
+        if (target.classList.contains('rw-game-card') || txt.includes('SPIN') || txt.includes('START') || txt.includes('ROLL')) {
+            window.dcPlaySound('SPIN');
+        } else if (txt.includes('CASHOUT') || txt.includes('CASH OUT') || txt.includes('COLLECT') || txt.includes('CLAIM')) {
+            window.dcPlaySound('CASHOUT');
+        } else if (txt.includes('NEXT') || txt.includes('BET') || target.closest('#rwMinesGrid, #rwProMinesGrid, #rwBlueMinesGrid')) {
+            window.dcPlaySound('STEP');
+        } else {
+            window.dcPlaySound('CLICK');
+        }
+    }, true);
+
+    // =========================================================================
+    // 2. ROCK-SOLID SAVE ACCOUNT DETAILS (UPI ID / BANK CARD / USDT)
+    // =========================================================================
+    function persistAccountDetailsEverywhere(u) {
+        if (!u) return;
+        const rawStr = JSON.stringify(u);
+        try { localStorage.setItem('rw_user', rawStr); } catch (e) {}
+        try { localStorage.setItem('rw_saved_account_v34', rawStr); } catch (e) {}
+        try {
+            const ironRaw = localStorage.getItem('rw_iron_vault_v99') || '{}';
+            const iron = JSON.parse(ironRaw);
+            const prevIron = iron[u.uid] || iron[u.phone] || {};
+            const merged = { ...prevIron, ...u };
+            if (u.uid) iron[u.uid] = merged;
+            if (u.phone) iron[u.phone] = merged;
+            localStorage.setItem('rw_iron_vault_v99', JSON.stringify(iron));
+        } catch (e) {}
+        try {
+            const masterRaw = localStorage.getItem('rw_master_accounts_v3') || '{}';
+            const master = JSON.parse(masterRaw);
+            const key = u.phone || u.uid;
+            if (key) {
+                master[key] = { ...(master[key] || {}), ...u };
+                localStorage.setItem('rw_master_accounts_v3', JSON.stringify(master));
+            }
+        } catch (e) {}
+        try {
+            if (window.openDatabase) {
+                const sdb = window.openDatabase('DeluxClubSQLiteDB', '1.0', 'Delux Club Permanent User DB', 5 * 1024 * 1024);
+                sdb.transaction(function (tx) {
+                    if (u.uid) tx.executeSql('INSERT OR REPLACE INTO rw_users (id, json, updated) VALUES (?, ?, ?)', [String(u.uid), rawStr, Date.now()]);
+                    if (u.phone) tx.executeSql('INSERT OR REPLACE INTO rw_users (id, json, updated) VALUES (?, ?, ?)', [String(u.phone), rawStr, Date.now()]);
+                });
+            }
+        } catch (e) {}
+        try {
+            fetch('/api/auth/sync-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user: u })
+            }).catch(() => {});
+        } catch (e) {}
+    }
+
+    window.rwSaveBoundWithdrawAccount = function () {
+        let u = typeof window.rwGetUser === 'function' ? window.rwGetUser() : null;
+        if (!u) {
+            try { u = JSON.parse(localStorage.getItem('rw_user') || 'null'); } catch (e) {}
+        }
+        if (!u) {
+            if (typeof window.showToast === 'function') window.showToast('⚠️ Please log in first!');
+            return;
+        }
+
+        const method = window.selectedWithdrawMethod || 'UPI';
+
+        if (method === 'BANK CARD') {
+            const bankName = (document.getElementById('bindBankName')?.value || '').trim();
+            const holderName = (document.getElementById('bindBankHolder')?.value || '').trim();
+            const accountNo = (document.getElementById('bindBankAccNo')?.value || '').replace(/\D/g, '').trim();
+            const ifsc = (document.getElementById('bindBankIfsc')?.value || '').trim().toUpperCase();
+
+            if (!bankName || !holderName || accountNo.length < 6 || ifsc.length < 4) {
+                if (typeof window.showToast === 'function') {
+                    return window.showToast('⚠️ Kripya Bank Name, Holder Name, Account No. aur IFSC sahi se bharein!');
+                }
+                return;
+            }
+            u.boundBank = { bankName, holderName, accountNo, ifsc };
+        } else if (method === 'UPI') {
+            const holderName = (document.getElementById('bindUpiHolder')?.value || '').trim();
+            let upiId = (document.getElementById('bindUpiAddress')?.value || '').trim();
+
+            if (!holderName || !upiId) {
+                if (typeof window.showToast === 'function') {
+                    return window.showToast('⚠️ Kripya apna Naam aur UPI ID dalein!');
+                }
+                return;
+            }
+            if (!upiId.includes('@')) {
+                if (/^\d{10}$/.test(upiId)) {
+                    upiId = upiId + '@ybl';
+                } else {
+                    if (typeof window.showToast === 'function') {
+                        return window.showToast('⚠️ Sahi UPI ID dalein (e.g. name@ybl ya name@okaxis)!');
+                    }
+                    return;
+                }
+            }
+            u.boundUpi = { holderName, upiId };
+        } else {
+            const address = (document.getElementById('bindUsdtAddress')?.value || '').trim();
+            if (address.length < 8) {
+                if (typeof window.showToast === 'function') {
+                    return window.showToast('⚠️ Kripya sahi USDT address dalein!');
+                }
+                return;
+            }
+            u.boundUsdt = { address };
+        }
+
+        window.currentUser = u;
+        window.__rwIsSafeTransfer = true;
+        persistAccountDetailsEverywhere(u);
+        if (typeof window.rwSetUser === 'function') {
+            try { window.rwSetUser(u); } catch (e) {}
+        }
+        window.__rwIsSafeTransfer = false;
+
+        const modalEl = document.getElementById('rwBindWithdrawAccountModal');
+        if (modalEl) {
+            modalEl.classList.add('hidden');
+            modalEl.style.display = 'none';
+        }
+
+        if (typeof window.rwRenderSelectedWithdrawAccountStrip === 'function') {
+            try { window.rwRenderSelectedWithdrawAccountStrip(); } catch (e) {}
+        }
+        if (typeof window.showToast === 'function') {
+            window.showToast(`✅ ${method} Details Saved Successfully!`);
+        }
+    };
+})();
+</script>
