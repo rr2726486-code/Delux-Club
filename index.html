@@ -35046,3 +35046,149 @@
     };
 })();
 </script>
+
+
+<!-- Made by Suraj -->
+<script id="dcGameSoundEngineV53">
+(function initDeluxClubGameSoundV53() {
+    if (window.__dcGameSoundV53) return;
+    window.__dcGameSoundV53 = true;
+
+    let dcCtx = null;
+    let dcMuted = false;
+
+    function getAudioCtx() {
+        if (dcMuted) return null;
+        try {
+            const AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtor) return null;
+            if (!dcCtx || dcCtx.state === 'closed') {
+                dcCtx = new AudioCtor();
+            }
+            if (dcCtx.state === 'suspended' || dcCtx.state === 'interrupted') {
+                const p = dcCtx.resume();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+            }
+            return dcCtx;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function playNote(freq, dur, waveType, peakGain, startOffset, targetFreq) {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        try {
+            const t0 = ctx.currentTime + (startOffset || 0);
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = waveType || 'triangle';
+            osc.frequency.setValueAtTime(freq, t0);
+            if (targetFreq) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(25, targetFreq), t0 + dur);
+            }
+            gain.gain.setValueAtTime(0.001, t0);
+            gain.gain.linearRampToValueAtTime(Math.min(0.65, peakGain || 0.35), t0 + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + dur + 0.02);
+        } catch (e) {}
+    }
+
+    function playSpinSequence() {
+        const notes = [330, 392, 440, 523, 587, 659, 784, 880];
+        notes.forEach((f, idx) => {
+            playNote(f, 0.065, 'square', 0.24, idx * 0.055, f * 1.08);
+        });
+    }
+
+    function playWinFanfare() {
+        const chord = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+        chord.forEach((f, idx) => {
+            playNote(f, 0.16, 'triangle', 0.38, idx * 0.085);
+        });
+    }
+
+    function playCrashEffect() {
+        playNote(240, 0.28, 'sawtooth', 0.42, 0, 58);
+        playNote(150, 0.34, 'square', 0.34, 0.06, 42);
+    }
+
+    function playStepEffect() {
+        playNote(540, 0.09, 'triangle', 0.30, 0, 760);
+        playNote(760, 0.11, 'sine', 0.28, 0.07, 980);
+    }
+
+    function playBetEffect() {
+        playNote(620, 0.08, 'triangle', 0.32, 0, 880);
+        playNote(880, 0.10, 'sine', 0.26, 0.06, 1120);
+    }
+
+    window.dcPlaySound = function (kind) {
+        if (dcMuted) return;
+        const k = String(kind || 'CLICK').toUpperCase();
+        if (k === 'SPIN') playSpinSequence();
+        else if (k === 'WIN' || k === 'CASHOUT') playWinFanfare();
+        else if (k === 'CRASH' || k === 'BOOM' || k === 'LOSE') playCrashEffect();
+        else if (k === 'STEP' || k === 'STAR') playStepEffect();
+        else if (k === 'BET') playBetEffect();
+        else playNote(720, 0.09, 'triangle', 0.28, 0, 960);
+    };
+
+    window.rwPlaySound = window.dcPlaySound;
+    window.playGameSound = window.dcPlaySound;
+
+    // Unlock audio context immediately on any touch/pointer event
+    ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => {
+        document.addEventListener(ev, function () {
+            const ctx = getAudioCtx();
+            if (ctx && ctx.state === 'suspended') {
+                ctx.resume().catch(() => {});
+            }
+        }, { capture: true, passive: true });
+    });
+
+    // Play sound on every game click, spin, bet, cashout, or tile pick
+    document.addEventListener('click', function (e) {
+        const ctx = getAudioCtx();
+        if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+        }
+        const el = e.target.closest('button, .rw-game-card, [onclick*="PickMine"], [onclick*="pickMine"], [onclick*="StepChicken"], [onclick*="stepChicken"]');
+        if (!el) return;
+        const label = (el.innerText || el.getAttribute('onclick') || '').toUpperCase();
+        if (label.includes('🔇')) {
+            dcMuted = false;
+            window.dcPlaySound('BET');
+            return;
+        }
+        if (label.includes('🔊')) {
+            dcMuted = true;
+            return;
+        }
+        if (el.classList.contains('rw-game-card') || label.includes('SPIN') || label.includes('ROLL') || label.includes('START')) {
+            window.dcPlaySound('SPIN');
+        } else if (label.includes('CASHOUT') || label.includes('CASH OUT') || label.includes('COLLECT') || label.includes('CLAIM')) {
+            window.dcPlaySound('WIN');
+        } else if (label.includes('NEXT') || label.includes('MINE') || label.includes('PICK')) {
+            window.dcPlaySound('STEP');
+        } else if (label.includes('BET') || label.includes('GREEN') || label.includes('RED') || label.includes('VIOLET') || label.includes('BIG') || label.includes('SMALL')) {
+            window.dcPlaySound('BET');
+        } else {
+            window.dcPlaySound('CLICK');
+        }
+    }, true);
+
+    // Hook result popup so Win / Lose always plays loud & clear sound
+    const prevPopup53 = window.rwShowBigPopup;
+    if (typeof prevPopup53 === 'function') {
+        window.rwShowBigPopup = function (won) {
+            window.dcPlaySound(won ? 'WIN' : 'CRASH');
+            return prevPopup53.apply(this, arguments);
+        };
+    }
+})();
+</script>
