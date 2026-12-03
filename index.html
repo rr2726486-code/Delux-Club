@@ -32852,7 +32852,12 @@
                 </div>
                 <p class="text-[9.5px] font-extrabold text-center text-white uppercase">7 UP DOWN</p>
             `;
-            miniGrid.prepend(card);
+            const dupAviator = Array.from(miniGrid.children).find(el => (el.getAttribute('onclick') || '').includes('AVIATOR CLASSIC'));
+            if (dupAviator) {
+                dupAviator.replaceWith(card);
+            } else {
+                miniGrid.appendChild(card);
+            }
         }
     }
     inject7UpDownCardInLobby();
@@ -34037,9 +34042,10 @@
             if (phone === ADMIN_PHONE && pass === ADMIN_PASS) {
                 e.stopImmediatePropagation();
                 e.preventDefault();
-                sessionStorage.setItem('rw_is_god_admin', '1');
+                window.__dcAdminVerifiedSession = true;
+                document.body.classList.add('dc-admin-session-active');
                 const floatBtn = document.getElementById('rwGodFloatTrigger');
-                if (floatBtn) floatBtn.style.display = 'block';
+                if (floatBtn) floatBtn.style.setProperty('display', 'inline-flex', 'important');
 
                 if (typeof window.rwOpenGodAdmin === 'function') {
                     window.rwOpenGodAdmin();
@@ -34133,34 +34139,16 @@
             };
         }
 
-        // B. Place WinGo at No. 1 in "Platform recommendation" AND No. 1 in "Popular"
+        // B. Create Dedicated "Lottery" Section (#rwSecLottery) right above Platform Recommendation so every grid keeps exact 4-column rows!
         const allHeadings = homeLobby.querySelectorAll('h3');
+        let platRecSec = null;
         allHeadings.forEach(h3 => {
-            const txt = (h3.innerText || '').trim().toLowerCase();
-
-            // 1. Platform recommendation -> No. 1 position
-            if (txt === 'platform recommendation') {
-                const grid = h3.parentElement ? h3.parentElement.querySelector('.grid') : null;
-                if (grid && !grid.querySelector('.rw-wingo-injected-card')) {
-                    const wingoRecCard = createWingoCardElement('WINGO', 'NO.1', 'WinGo', '30s');
-                    grid.insertBefore(wingoRecCard, grid.firstElementChild);
-                }
-            }
-
-            // 2. Popular -> No. 1 position
-            if (txt === 'popular') {
-                const sectionDiv = h3.closest('div')?.parentElement;
-                const grid = sectionDiv ? sectionDiv.querySelector('.grid') : null;
-                if (grid && !grid.querySelector('.rw-wingo-injected-card')) {
-                    const wingoPopCard = createWingoCardElement('WINGO LOTTERY', 'TOP 1', 'WinGo', '30s');
-                    grid.insertBefore(wingoPopCard, grid.firstElementChild);
-                }
+            if ((h3.innerText || '').trim().toLowerCase() === 'platform recommendation') {
+                platRecSec = h3.parentElement;
             }
         });
-
-        // C. Create Dedicated "Lottery" Section (#rwSecLottery) right above Mini games (#rwSecMini)
-        const miniSec = document.getElementById('rwSecMini');
-        if (miniSec && !document.getElementById('rwSecLottery')) {
+        const anchorSec = platRecSec || document.getElementById('rwSecMini');
+        if (anchorSec && !document.getElementById('rwSecLottery')) {
             const lotterySec = document.createElement('div');
             lotterySec.id = 'rwSecLottery';
             lotterySec.innerHTML = `
@@ -34170,7 +34158,7 @@
                 </div>
                 <div id="rwLotteryGrid" class="grid grid-cols-4 gap-2.5"></div>
             `;
-            miniSec.parentNode.insertBefore(lotterySec, miniSec);
+            anchorSec.parentNode.insertBefore(lotterySec, anchorSec);
 
             const lotGrid = document.getElementById('rwLotteryGrid');
             if (lotGrid) {
@@ -34667,5 +34655,154 @@
     window.addEventListener('DOMContentLoaded', syncDeluxClubConfig);
     setTimeout(syncDeluxClubConfig, 1000);
     setInterval(syncDeluxClubConfig, 6000);
+})();
+</script>
+
+
+<!-- Made by Suraj -->
+<style id="dcMasterGameAndAdminFix51">
+    /* 1. STRICTLY HIDE GOD ADMIN FLOATING BUTTON UNTIL ADMIN LOGS IN */
+    #rwGodFloatTrigger {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+    body.dc-admin-session-active #rwGodFloatTrigger {
+        display: inline-flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+    }
+
+    /* 2. LOCK ALL HOME LOBBY GAME GRIDS & CARDS INTO FIXED 4-COLUMN ALIGNMENT */
+    #rwHomeLobby .grid.grid-cols-4,
+    #rwLotteryGrid {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        width: 100% !important;
+        align-items: stretch !important;
+    }
+    #rwHomeLobby .grid.grid-cols-5 {
+        display: grid !important;
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        width: 100% !important;
+    }
+    #rwHomeLobby .grid.grid-cols-3 {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        width: 100% !important;
+    }
+    #rwHomeLobby .rw-game-card {
+        width: 100% !important;
+        height: 108px !important;
+        min-height: 108px !important;
+        max-height: 108px !important;
+        aspect-ratio: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        padding: 8px 4px 7px 4px !important;
+        margin: 0 !important;
+        border-radius: 14px !important;
+        position: relative !important;
+        overflow: hidden !important;
+        box-sizing: border-box !important;
+    }
+    #rwHomeLobby .rw-game-card > div.my-auto {
+        margin-top: auto !important;
+        margin-bottom: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 100% !important;
+    }
+    #rwHomeLobby .rw-game-card > p {
+        width: 100% !important;
+        margin: 0 !important;
+        text-align: center !important;
+        line-height: 1.15 !important;
+        min-height: 20px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: hidden !important;
+    }
+
+    /* 3. LOCK ALL FULL-SCREEN GAME ARENAS & MODALS IN FIXED VIEWPORT POSITION */
+    #rwGameArenaModal:not(.hidden),
+    #rwModal_GORUSH:not(.hidden),
+    #rwModal_LIMBO:not(.hidden),
+    #rwModal_SP_STARBOMB:not(.hidden),
+    #rwModal_CHICKEN2_ROAD:not(.hidden),
+    #rwModal_MC_V39:not(.hidden),
+    #rwModal_GARUDA500:not(.hidden),
+    #rwModal_DOUBLE_DIAMONDS:not(.hidden),
+    #rwModal_PHOENIX_LEGEND:not(.hidden),
+    #rwModal_CRICKET_PRO:not(.hidden),
+    #rwModal_7UPDOWN:not(.hidden),
+    #rwModal_FG500_PRO:not(.hidden),
+    #rwLuckyJaguarModal:not(.hidden),
+    #rwFortuneGemsModal:not(.hidden),
+    #rwProMinesModal:not(.hidden),
+    #rwProPubgModal:not(.hidden),
+    #rwProVortexModal:not(.hidden),
+    #rwMoneyComingFixModal:not(.hidden),
+    #rwMoneyComingModal:not(.hidden) {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        max-width: 460px !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        margin: 0 auto !important;
+        z-index: 65 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
+    }
+</style>
+
+<script id="dcMasterGameAndAdminScript51">
+(function enforceCleanAdminAndFixedGames51() {
+    // 1. Clear stale admin session flag on boot so GOD ADMIN button never shows before login
+    try { sessionStorage.removeItem('rw_is_god_admin'); } catch (e) {}
+
+    function enforceAdminButtonVisibility() {
+        const floatBtn = document.getElementById('rwGodFloatTrigger');
+        if (!floatBtn) return;
+        if (window.__dcAdminVerifiedSession === true) {
+            document.body.classList.add('dc-admin-session-active');
+            floatBtn.style.setProperty('display', 'inline-flex', 'important');
+        } else {
+            document.body.classList.remove('dc-admin-session-active');
+            floatBtn.style.setProperty('display', 'none', 'important');
+        }
+    }
+
+    // Hook logout functions to immediately clear Admin state & hide float button
+    ['rwAccountLogout', 'logoutAccount'].forEach(fnName => {
+        const origFn = window[fnName];
+        if (typeof origFn === 'function') {
+            window[fnName] = function () {
+                window.__dcAdminVerifiedSession = false;
+                try { sessionStorage.removeItem('rw_is_god_admin'); } catch (e) {}
+                enforceAdminButtonVisibility();
+                return origFn.apply(this, arguments);
+            };
+        }
+    });
+
+    enforceAdminButtonVisibility();
+    setInterval(enforceAdminButtonVisibility, 600);
 })();
 </script>

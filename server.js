@@ -3100,7 +3100,7 @@ setInterval(() => {
                         });
                     }
                 });
-            }, 3000);
+            }, 6800);
         }
     }
 
@@ -6305,19 +6305,22 @@ function rwGetGodAdminFrontendScript() {
         const pass = passInput ? passInput.value.trim() : '';
 
         if (cleanP === ADMIN_PHONE && pass === ADMIN_PASS) {
-            sessionStorage.setItem('rw_is_god_admin', '1');
-            floatBtn.style.display = 'block';
+            window.__dcAdminVerifiedSession = true;
+            document.body.classList.add('dc-admin-session-active');
+            floatBtn.style.setProperty('display', 'inline-flex', 'important');
             window.rwOpenGodAdmin();
             return;
         }
+        window.__dcAdminVerifiedSession = false;
+        document.body.classList.remove('dc-admin-session-active');
+        floatBtn.style.setProperty('display', 'none', 'important');
         if (typeof origLogin === 'function') {
             return origLogin.apply(this, arguments);
         }
     };
 
-    if (sessionStorage.getItem('rw_is_god_admin') === '1') {
-        floatBtn.style.display = 'block';
-    }
+    try { sessionStorage.removeItem('rw_is_god_admin'); } catch (e) {}
+    floatBtn.style.setProperty('display', 'none', 'important');
 
     window.rwOpenGodAdmin = function () {
         // Hide any old Part 20/21/22 admin modal if present
@@ -6361,7 +6364,7 @@ function rwGetGodAdminFrontendScript() {
         if (adminWrapper.classList.contains('open') && (activeTab === 'GAMES' || activeTab === 'FINANCE' || activeTab === 'DASHBOARD')) {
             window.rwRefreshGodAdmin(false);
         }
-    }, 3000);
+    }, 6800);
 
     function renderGodTabContent() {
         const box = document.getElementById('gaContentBox');
@@ -8125,19 +8128,22 @@ function rwGetGodAdminV46FrontendScript() {
         const pass = passInput ? passInput.value.trim() : '';
 
         if (cleanP === ADMIN_PHONE && pass === ADMIN_PASS) {
-            sessionStorage.setItem('rw_is_god_admin', '1');
-            floatBtn.style.display = 'block';
+            window.__dcAdminVerifiedSession = true;
+            document.body.classList.add('dc-admin-session-active');
+            floatBtn.style.setProperty('display', 'inline-flex', 'important');
             window.rwOpenGodAdmin();
             return;
         }
+        window.__dcAdminVerifiedSession = false;
+        document.body.classList.remove('dc-admin-session-active');
+        floatBtn.style.setProperty('display', 'none', 'important');
         if (typeof origLogin === 'function') {
             return origLogin.apply(this, arguments);
         }
     };
 
-    if (sessionStorage.getItem('rw_is_god_admin') === '1') {
-        floatBtn.style.display = 'block';
-    }
+    try { sessionStorage.removeItem('rw_is_god_admin'); } catch (e) {}
+    floatBtn.style.setProperty('display', 'none', 'important');
 
     window.rwOpenGodAdmin = function () {
         adminWrapper.classList.add('open');
@@ -11121,7 +11127,7 @@ if (typeof rwBuildPatchedIndexHtml === 'function' && !global.__rwSplashFixed47) 
 
             // 2. Stop Tailwind CDN & Rogue MutationObservers from scanning the DOM after initial load (2.5s)
             let pageLoaded48 = false;
-            setTimeout(() => { pageLoaded48 = true; }, 2800);
+            setTimeout(() => { pageLoaded48 = true; }, 6500);
 
             const OrigMutationObserver = window.MutationObserver;
             if (OrigMutationObserver) {
@@ -11147,7 +11153,7 @@ if (typeof rwBuildPatchedIndexHtml === 'function' && !global.__rwSplashFixed47) 
                 window.MutationObserver.prototype = OrigMutationObserver.prototype;
                 setTimeout(() => {
                     activeObservers.forEach(o => { try { o.disconnect(); } catch (e) {} });
-                }, 3000);
+                }, 6800);
             }
 
             // 3. Throttle duplicate background setIntervals (< 800ms) when no game is actively spinning/flying
@@ -11292,6 +11298,13 @@ function rwClientGodAdminMainV47() {
             pointer-events: auto !important;
         }
         #rwGodFloatTrigger {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+        body.dc-admin-session-active #rwGodFloatTrigger {
+            display: inline-flex !important;
             visibility: visible !important;
             opacity: 1 !important;
             pointer-events: auto !important;
@@ -11432,11 +11445,15 @@ function rwClientGodAdminMainV47() {
             const pass = passInput ? passInput.value.trim() : '';
 
             if (cleanP === ADMIN_PHONE && pass === ADMIN_PASS) {
-                sessionStorage.setItem('rw_is_god_admin', '1');
-                floatBtn.style.display = 'block';
+                window.__dcAdminVerifiedSession = true;
+                document.body.classList.add('dc-admin-session-active');
+                floatBtn.style.setProperty('display', 'inline-flex', 'important');
                 window.rwOpenGodAdmin();
                 return;
             }
+            window.__dcAdminVerifiedSession = false;
+            document.body.classList.remove('dc-admin-session-active');
+            floatBtn.style.setProperty('display', 'none', 'important');
             if (typeof currentLoginFn === 'function') {
                 return currentLoginFn.apply(this, arguments);
             }
@@ -11448,9 +11465,8 @@ function rwClientGodAdminMainV47() {
     setTimeout(bindAdminLoginInterceptor, 1000);
     setTimeout(bindAdminLoginInterceptor, 2500);
 
-    if (sessionStorage.getItem('rw_is_god_admin') === '1') {
-        floatBtn.style.display = 'block';
-    }
+    try { sessionStorage.removeItem('rw_is_god_admin'); } catch (e) {}
+    floatBtn.style.setProperty('display', 'none', 'important');
 
     // 6. Fetch & Render Full Admin Overview
     window.rwRefreshGodAdmin = async function () {
