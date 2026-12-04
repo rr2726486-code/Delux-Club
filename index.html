@@ -35192,3 +35192,130 @@
     }
 })();
 </script>
+
+
+<!-- Made by Suraj -->
+<script id="dcLossBalanceDeductionFix54">
+(function initLossBalanceDeductionFix54() {
+    if (window.__dcLossBalanceFix54) return;
+    window.__dcLossBalanceFix54 = true;
+
+    let trackedBetForRound = 0;
+    let balanceBeforeBet = null;
+
+    function getUserObj() {
+        try {
+            if (typeof window.rwGetUser === 'function') {
+                const u = window.rwGetUser();
+                if (u && u.uid) return u;
+            }
+        } catch (e) {}
+        try {
+            return JSON.parse(localStorage.getItem('rw_user') || 'null');
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function forceSaveBalanceEverywhere(u, newBalance) {
+        if (!u) return;
+        const cleanBal = Math.max(0, +(parseFloat(newBalance || 0)).toFixed(2));
+        u.balance = cleanBal;
+        u._lastLossUpdateTs = Date.now();
+        window.__dcAllowBalanceDrop = true;
+        window.currentUser = u;
+
+        const str = JSON.stringify(u);
+        try { localStorage.setItem('rw_user', str); } catch (e) {}
+        try { localStorage.setItem('rw_saved_account_v34', str); } catch (e) {}
+
+        try {
+            const ironRaw = localStorage.getItem('rw_iron_vault_v99') || '{}';
+            const iron = JSON.parse(ironRaw);
+            const entry = { ...(iron[u.uid] || iron[u.phone] || {}), ...u, balance: cleanBal };
+            if (u.uid) iron[u.uid] = entry;
+            if (u.phone) iron[u.phone] = entry;
+            localStorage.setItem('rw_iron_vault_v99', JSON.stringify(iron));
+        } catch (e) {}
+
+        try {
+            const masterRaw = localStorage.getItem('rw_master_accounts_v3') || '{}';
+            const master = JSON.parse(masterRaw);
+            const k = u.phone || u.uid;
+            if (k) {
+                master[k] = { ...(master[k] || {}), ...u, balance: cleanBal };
+                localStorage.setItem('rw_master_accounts_v3', JSON.stringify(master));
+            }
+        } catch (e) {}
+
+        // Update all visible balance labels immediately
+        const fmt = '₹' + cleanBal.toFixed(2);
+        ['rwLobbyBalance', 'rwArenaBalance', 'accTotalBalance', 'dashBalanceText', 'mcBalanceText', 'mc39BalanceText', 'jagBalanceText', 'fgBalanceText', 'fg500BalanceText', 'fg500pBalanceText', 'ddBalanceText', 'phxBalanceText', 'vtxBalanceText', 'pubgBalanceText', 'bmBalanceText', 'chk2BalanceText', 'grBalanceText', 'lbBalanceText'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.innerText = el.innerText.includes('INR') ? `${cleanBal.toFixed(2)} INR` : fmt;
+            }
+        });
+
+        try {
+            fetch('/api/auth/sync-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user: u })
+            }).catch(() => {});
+        } catch (e) {}
+
+        setTimeout(() => { window.__dcAllowBalanceDrop = false; }, 1200);
+    }
+
+    // Capture bet amount whenever user clicks a Bet / Spin / Start / Roll button in any game
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const txt = (btn.innerText || '').toUpperCase();
+        if (txt.includes('SPIN') || txt.includes('START') || txt.includes('BET') || txt.includes('ROLL') || txt.includes('GREEN') || txt.includes('RED') || txt.includes('VIOLET') || txt.includes('BIG') || txt.includes('SMALL')) {
+            const u = getUserObj();
+            if (u) {
+                balanceBeforeBet = parseFloat(u.balance || 0);
+            }
+            // Find any visible numeric bet input inside the active modal/container
+            const container = btn.closest('[id*="Modal"], [id*="Arena"], [id*="Engine"], .app-frame') || document;
+            const numInputs = container.querySelectorAll('input[type="number"]');
+            for (const inp of numInputs) {
+                if (inp.offsetParent !== null) {
+                    const v = parseFloat(inp.value);
+                    if (!isNaN(v) && v > 0) {
+                        trackedBetForRound = v;
+                        break;
+                    }
+                }
+            }
+        }
+    }, true);
+
+    // Ensure losing a round always reduces balance by the bet amount and persists
+    const prevPopup54 = window.rwShowBigPopup;
+    window.rwShowBigPopup = function (won, amount, subText) {
+        const u = getUserObj();
+        if (u && won === false) {
+            const lossAmt = parseFloat(amount || trackedBetForRound || 0);
+            const currBal = parseFloat(u.balance || 0);
+            let finalBal = currBal;
+
+            // If balance was not yet deducted by lossAmt (e.g. balanceBeforeBet is still intact or higher than expected), deduct lossAmt
+            if (lossAmt > 0) {
+                if (typeof balanceBeforeBet === 'number' && Math.abs(currBal - balanceBeforeBet) < 0.01) {
+                    finalBal = Math.max(0, +(balanceBeforeBet - lossAmt).toFixed(2));
+                } else if (currBal > 0 && typeof balanceBeforeBet === 'number' && currBal > balanceBeforeBet - lossAmt + 0.01) {
+                    finalBal = Math.max(0, +(currBal - lossAmt).toFixed(2));
+                }
+            }
+            forceSaveBalanceEverywhere(u, finalBal);
+            balanceBeforeBet = finalBal;
+        }
+        if (typeof prevPopup54 === 'function') {
+            return prevPopup54.apply(this, arguments);
+        }
+    };
+})();
+</script>
