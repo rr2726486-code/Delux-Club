@@ -35316,3 +35316,309 @@
     };
 })();
 </script>
+
+
+<!-- Made by Suraj -->
+<script id="dcSoundLossAndAdminMasterFix55">
+(function initDcSoundLossAndAdminMasterFix55() {
+    if (window.__dcSoundLossAndAdminMasterFix55) return;
+    window.__dcSoundLossAndAdminMasterFix55 = true;
+
+    // =========================================================================
+    // 1. WEB AUDIO SOUND ENGINE (WORKS ON EVERY GAME ACTION, WIN & LOSS)
+    // =========================================================================
+    let sndCtx = null;
+    window.__dcSoundMuted = false;
+
+    function getSndCtx() {
+        if (window.__dcSoundMuted) return null;
+        try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            if (!sndCtx) {
+                sndCtx = new AC();
+            }
+            if (sndCtx.state === 'suspended') {
+                sndCtx.resume().catch(() => {});
+            }
+            return sndCtx;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function playTone55(freq, dur, waveType, vol, delaySec, slideFreq) {
+        const ctx = getSndCtx();
+        if (!ctx) return;
+        try {
+            const startAt = ctx.currentTime + (delaySec || 0);
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = waveType || 'sine';
+            osc.frequency.setValueAtTime(freq, startAt);
+            if (slideFreq) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideFreq), startAt + dur);
+            }
+            gain.gain.setValueAtTime(0.001, startAt);
+            gain.gain.linearRampToValueAtTime(vol || 0.16, startAt + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.001, startAt + dur);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startAt);
+            osc.stop(startAt + dur + 0.02);
+        } catch (e) {}
+    }
+
+    window.dcPlaySound55 = function (kind) {
+        if (window.__dcSoundMuted) return;
+        const k = String(kind || 'CLICK').toUpperCase();
+        if (k === 'WIN' || k === 'CASHOUT') {
+            playTone55(523.25, 0.12, 'triangle', 0.22, 0, 659.25);
+            playTone55(659.25, 0.12, 'triangle', 0.22, 0.10, 783.99);
+            playTone55(783.99, 0.14, 'triangle', 0.25, 0.20, 1046.50);
+            playTone55(1046.50, 0.26, 'sine', 0.26, 0.32, 1318.51);
+        } else if (k === 'LOSE' || k === 'CRASH' || k === 'BOMB') {
+            playTone55(320, 0.16, 'sawtooth', 0.22, 0, 180);
+            playTone55(180, 0.28, 'sawtooth', 0.24, 0.14, 75);
+        } else if (k === 'SPIN' || k === 'START' || k === 'ROLL') {
+            playTone55(360, 0.10, 'square', 0.12, 0, 680);
+            playTone55(540, 0.12, 'triangle', 0.15, 0.08, 860);
+        } else if (k === 'STEP') {
+            playTone55(580, 0.08, 'sine', 0.16, 0, 820);
+        } else {
+            playTone55(640, 0.06, 'triangle', 0.12, 0, 780);
+        }
+    };
+
+    window.dcPlaySound = window.dcPlaySound55;
+    window.rwPlaySound = window.dcPlaySound55;
+
+    ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(ev => {
+        document.addEventListener(ev, function (e) {
+            getSndCtx();
+            const btn = e.target && e.target.closest ? e.target.closest('button, .rw-game-card, [onclick]') : null;
+            if (!btn) return;
+            const label = (btn.innerText || '').toUpperCase();
+            if (label.includes('🔇')) {
+                window.__dcSoundMuted = false;
+                window.dcPlaySound55('CLICK');
+                return;
+            }
+            if (label.includes('🔊')) {
+                window.__dcSoundMuted = true;
+                return;
+            }
+            if (ev === 'click') {
+                if (label.includes('CASHOUT') || label.includes('CASH OUT') || label.includes('COLLECT') || label.includes('CLAIM')) {
+                    window.dcPlaySound55('CASHOUT');
+                } else if (label.includes('SPIN') || label.includes('START') || label.includes('ROLL') || btn.classList.contains('rw-game-card')) {
+                    window.dcPlaySound55('SPIN');
+                } else if (label.includes('NEXT') || label.includes('MINE') || label.includes('PICK') || label.includes('LANE')) {
+                    window.dcPlaySound55('STEP');
+                } else if (label.includes('BET') || label.includes('GREEN') || label.includes('RED') || label.includes('VIOLET') || label.includes('BIG') || label.includes('SMALL')) {
+                    window.dcPlaySound55('CLICK');
+                }
+            }
+        }, { passive: true });
+    });
+
+    // =========================================================================
+    // 2. LOSS BALANCE DEDUCTION FIX (PAISA HARNE PE BALANCE KAM HO)
+    // =========================================================================
+    let lastBetAmt55 = 0;
+    let balAtBetStart55 = null;
+
+    function readUser55() {
+        try {
+            if (typeof window.rwGetUser === 'function') {
+                const u = window.rwGetUser();
+                if (u && (u.uid || u.phone)) return u;
+            }
+        } catch (e) {}
+        try {
+            return JSON.parse(localStorage.getItem('rw_user') || 'null');
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function applyLostBalance55(u, lossAmt) {
+        if (!u) return;
+        const amt = Math.max(0, parseFloat(lossAmt || lastBetAmt55 || 0));
+        if (amt <= 0) return;
+
+        const currBal = parseFloat(u.balance || 0);
+        const refBal = (typeof balAtBetStart55 === 'number' && !isNaN(balAtBetStart55) && balAtBetStart55 >= currBal)
+            ? balAtBetStart55
+            : currBal;
+
+        // If balance hasn't already dropped by `amt` from refBal, deduct `amt` now!
+        let nextBal = currBal;
+        if (currBal > Math.max(0, +(refBal - amt).toFixed(2)) + 0.005) {
+            nextBal = Math.max(0, +(refBal - amt).toFixed(2));
+        }
+
+        u.balance = nextBal;
+        window.currentUser = u;
+        window.__dcLossLockUntil55 = Date.now() + 3000;
+        window.__rwIsSafeTransfer = true;
+
+        const serialized = JSON.stringify(u);
+        try { localStorage.setItem('rw_user', serialized); } catch (e) {}
+        try { localStorage.setItem('rw_saved_account_v34', serialized); } catch (e) {}
+
+        try {
+            const mRaw = localStorage.getItem('rw_master_accounts_v3') || '{}';
+            const mDb = JSON.parse(mRaw);
+            const k = u.phone || u.uid;
+            if (k) {
+                mDb[k] = { ...(mDb[k] || {}), ...u, balance: nextBal };
+                localStorage.setItem('rw_master_accounts_v3', JSON.stringify(mDb));
+            }
+        } catch (e) {}
+
+        try {
+            const ivRaw = localStorage.getItem('rw_iron_vault_v99') || '{}';
+            const ivDb = JSON.parse(ivRaw);
+            if (u.uid) ivDb[u.uid] = { ...(ivDb[u.uid] || {}), ...u, balance: nextBal };
+            if (u.phone) ivDb[u.phone] = { ...(ivDb[u.phone] || {}), ...u, balance: nextBal };
+            localStorage.setItem('rw_iron_vault_v99', JSON.stringify(ivDb));
+        } catch (e) {}
+
+        if (typeof window.rwSyncAllDisplays === 'function') {
+            try { window.rwSyncAllDisplays(); } catch (e) {}
+        }
+
+        const formatted = '₹' + nextBal.toFixed(2);
+        ['rwLobbyBalance', 'rwArenaBalance', 'accTotalBalance', 'dashBalanceText', 'mcBalanceText', 'mc39BalanceText', 'jagBalanceText', 'fgBalanceText', 'fg500BalanceText', 'fg500pBalanceText', 'ddBalanceText', 'phxBalanceText', 'vtxBalanceText', 'pubgBalanceText', 'bmBalanceText', 'chk2BalanceText', 'grBalanceText', 'lbBalanceText'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.innerText = el.innerText.includes('INR') ? `${nextBal.toFixed(2)} INR` : formatted;
+            }
+        });
+
+        try {
+            fetch('/api/auth/sync-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user: u })
+            }).catch(() => {});
+        } catch (e) {}
+
+        setTimeout(() => {
+            window.__rwIsSafeTransfer = false;
+        }, 1500);
+        balAtBetStart55 = nextBal;
+        lastBetAmt55 = 0;
+    }
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (!btn) return;
+        const txt = (btn.innerText || '').toUpperCase();
+        if (txt.includes('SPIN') || txt.includes('START') || txt.includes('BET') || txt.includes('ROLL') || txt.includes('GREEN') || txt.includes('RED') || txt.includes('VIOLET') || txt.includes('BIG') || txt.includes('SMALL')) {
+            const u = readUser55();
+            if (u) balAtBetStart55 = parseFloat(u.balance || 0);
+            const scope = btn.closest('[id*="Modal"], [id*="Arena"], [id*="Engine"], .app-frame') || document;
+            const inputs = scope.querySelectorAll('input[type="number"]');
+            for (const inp of inputs) {
+                if (inp.offsetParent !== null) {
+                    const v = parseFloat(inp.value);
+                    if (!isNaN(v) && v > 0) {
+                        lastBetAmt55 = v;
+                        break;
+                    }
+                }
+            }
+        }
+    }, true);
+
+    const prevBigPopup55 = window.rwShowBigPopup;
+    window.rwShowBigPopup = function (won, amount, subText) {
+        window.dcPlaySound55(won ? 'WIN' : 'LOSE');
+        if (won === false) {
+            const u = readUser55();
+            applyLostBalance55(u, amount || lastBetAmt55);
+        }
+        if (typeof prevBigPopup55 === 'function') {
+            return prevBigPopup55.apply(this, arguments);
+        }
+    };
+
+    // =========================================================================
+    // 3. ADMIN PANEL LOGIN & OPEN GUARANTEED FIX (9005672166 / 90056bb)
+    // =========================================================================
+    const ADM_P = '9005672166';
+    const ADM_K = '90056bb';
+
+    function ensureAdminOverlayVisible55() {
+        document.documentElement.classList.add('rw-splash-done');
+        if (document.body) document.body.classList.add('rw-splash-done');
+        document.querySelectorAll('#splashScreen').forEach(el => {
+            el.classList.add('hidden');
+            el.style.setProperty('display', 'none', 'important');
+        });
+
+        if (typeof window.rwOpenGodAdmin === 'function') {
+            window.rwOpenGodAdmin();
+        }
+
+        let ov = document.getElementById('rwGodAdminOverlay45');
+        if (!ov) {
+            ov = document.createElement('div');
+            ov.id = 'rwGodAdminOverlay45';
+            ov.innerHTML = \`
+                <div style="background:#062319;padding:12px 14px;border-bottom:1px solid rgba(227,188,114,0.4);display:flex;align-items:center;justify-content:space-between;">
+                    <div style="font-weight:900;color:#f5d087;font-size:14px;">👑 DELUX CLUB GOD-ADMIN</div>
+                    <button onclick="document.getElementById('rwGodAdminOverlay45').style.display='none'" style="background:rgba(244,63,94,0.2);color:#fda4af;border:1px solid rgba(244,63,94,0.4);padding:5px 10px;border-radius:8px;font-weight:800;font-size:12px;">✕ Exit</button>
+                </div>
+                <div id="gaContentBox55" style="padding:14px;color:#fff;font-size:13px;">Loading Admin Data...</div>
+            \`;
+            document.body.appendChild(ov);
+        }
+
+        ov.classList.add('open');
+        ov.style.setProperty('position', 'fixed', 'important');
+        ov.style.setProperty('inset', '0', 'important');
+        ov.style.setProperty('z-index', '2147483647', 'important');
+        ov.style.setProperty('max-width', '460px', 'important');
+        ov.style.setProperty('margin', '0 auto', 'important');
+        ov.style.setProperty('background', '#020906', 'important');
+        ov.style.setProperty('display', 'flex', 'important');
+        ov.style.setProperty('flex-direction', 'column', 'important');
+        ov.style.setProperty('visibility', 'visible', 'important');
+        ov.style.setProperty('opacity', '1', 'important');
+
+        if (typeof window.rwRefreshGodAdmin === 'function') {
+            window.rwRefreshGodAdmin(true);
+        }
+    }
+
+    const prevLogin55 = window.handleLoginSubmit;
+    window.handleLoginSubmit = async function () {
+        const pEl = document.getElementById('loginPhoneInput');
+        const kEl = document.getElementById('loginPasswordInput');
+        const cleanP = pEl ? String(pEl.value || '').replace(/\D/g, '').slice(-10) : '';
+        const passVal = kEl ? String(kEl.value || '').trim() : '';
+
+        if (cleanP === ADM_P) {
+            if (passVal === ADM_K) {
+                ensureAdminOverlayVisible55();
+                return;
+            } else {
+                if (typeof window.showToast === 'function') {
+                    window.showToast('❌ Admin Password galat hai! Sahi password dalein.');
+                } else {
+                    alert('❌ Admin Password galat hai!');
+                }
+                return;
+            }
+        }
+
+        if (typeof prevLogin55 === 'function') {
+            return prevLogin55.apply(this, arguments);
+        }
+    };
+})();
+</script>
